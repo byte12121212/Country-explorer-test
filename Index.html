@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      var lang = localStorage.getItem("lang") || "en";
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    })();
+  </script>
+  <title>Country Explorer</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-placeholder"></div>
+
+  <main>
+    <section class="hero container">
+      <h1>🌍 <span data-i18n="site_name"></span></h1>
+      <p data-i18n="featured_subtitle"></p>
+
+      <form id="search-form" class="search-bar" role="search">
+        <input
+          type="text"
+          id="search-input"
+          data-i18n-placeholder="search_placeholder"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary" data-i18n="search_button"></button>
+      </form>
+      <div id="search-results" class="search-results"></div>
+      <p id="search-hint" class="hint-msg" style="display:none"></p>
+    </section>
+
+    <section class="section container">
+      <h2 data-i18n="featured_title"></h2>
+      <div id="featured-grid" class="stamp-grid"></div>
+    </section>
+  </main>
+
+  <div id="footer-placeholder"></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

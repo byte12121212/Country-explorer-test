@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      var lang = localStorage.getItem("lang") || "en";
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    })();
+  </script>
+  <title>Country Explorer</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-placeholder"></div>
+
+  <main class="container section">
+    <h1 data-i18n="compare_title"></h1>
+    <p data-i18n="compare_subtitle"></p>
+
+    <div class="compare-pickers">
+      <div class="picker">
+        <label data-i18n="compare_country_1"></label>
+        <input type="text" id="country-1-input" data-i18n-placeholder="compare_placeholder" list="country-list-1" />
+        <datalist id="country-list-1"></datalist>
+      </div>
+      <div class="picker">
+        <label data-i18n="compare_country_2"></label>
+        <input type="text" id="country-2-input" data-i18n-placeholder="compare_placeholder" list="country-list-2" />
+        <datalist id="country-list-2"></datalist>
+      </div>
+    </div>
+
+    <div class="center mt-24">
+      <button id="compare-btn" class="btn btn-primary" data-i18n="compare_button"></button>
+    </div>
+
+    <div id="compare-output"></div>
+  </main>
+
+  <div id="footer-placeholder"></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/compare.js"></script>
+</body>
+</html>

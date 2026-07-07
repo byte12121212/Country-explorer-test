@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      var lang = localStorage.getItem("lang") || "en";
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    })();
+  </script>
+  <title>Country Explorer</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="navbar-placeholder"></div>
+
+  <main class="container section">
+    <h1 data-i18n="game_title"></h1>
+    <p data-i18n="game_subtitle"></p>
+
+    <div class="game-card">
+      <div class="center">
+        <span class="game-score-badge"><span data-i18n="game_score"></span>: <span id="score">0</span></span>
+      </div>
+      <img id="game-flag" class="game-flag" src="" alt="" />
+      <div id="game-options" class="game-options"></div>
+      <p id="game-feedback" class="game-feedback"></p>
+      <button id="next-btn" class="btn btn-primary" data-i18n="game_next" style="display:none"></button>
+    </div>
+  </main>
+
+  <div id="footer-placeholder"></div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
