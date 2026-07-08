@@ -12,12 +12,14 @@ function getCodeFromUrl() {
 function renderDetails(country) {
   currentCountry = country;
   const el = document.getElementById("details-content");
-  const saved = isFavorite(country.cca3);
+  const code = countryCode(country);
+  const saved = isFavorite(code);
+  const areaKm2 = countryAreaKm2(country);
 
   el.innerHTML = `
     <div class="details-card">
       <div class="details-header">
-        <img class="details-flag" src="${countryFlagUrl(country)}" alt="${country.flags?.alt || country.name.common}" />
+        <img class="details-flag" src="${countryFlagUrl(country)}" alt="${countryFlagAlt(country)}" />
         <div>
           <h1>${countryDisplayName(country)}</h1>
           <div class="official">${countryOfficialName(country)}</div>
@@ -47,7 +49,7 @@ function renderDetails(country) {
         </div>
         <div class="detail-item">
           <div class="label" data-i18n="area"></div>
-          <div class="value">${country.area ? formatNumber(country.area) + " " + t("km2") : t("na")}</div>
+          <div class="value">${areaKm2 !== null ? formatNumber(areaKm2) + " " + t("km2") : t("na")}</div>
         </div>
       </div>
 
@@ -60,24 +62,26 @@ function renderDetails(country) {
   `;
 
   applyTranslations();
-  // re-apply values that got clobbered by applyTranslations on data-i18n labels only (labels are separate spans, values are fine)
-
   document.getElementById("fav-btn").addEventListener("click", toggleFavorite);
 }
 
 function toggleFavorite() {
   if (!currentCountry) return;
   const btn = document.getElementById("fav-btn");
-  if (isFavorite(currentCountry.cca3)) {
-    removeFavorite(currentCountry.cca3);
+  const code = countryCode(currentCountry);
+
+  if (isFavorite(code)) {
+    removeFavorite(code);
     btn.textContent = t("save_favorite");
     btn.classList.remove("btn-ghost");
     btn.classList.add("btn-stamp");
   } else {
+    const arabicNative =
+      currentCountry.names && currentCountry.names.native && currentCountry.names.native.ara;
     addFavorite({
-      cca3: currentCountry.cca3,
-      name: currentCountry.name.common,
-      nameAr: currentCountry.translations?.ara?.common || currentCountry.name.common,
+      code,
+      name: (currentCountry.names && currentCountry.names.common) || code,
+      nameAr: (arabicNative && arabicNative.common) || (currentCountry.names && currentCountry.names.common) || code,
       flag: countryFlagUrl(currentCountry),
     });
     btn.textContent = t("saved_favorite");
@@ -99,6 +103,7 @@ async function loadCountry() {
     if (!country) throw new Error("not found");
     renderDetails(country);
   } catch (e) {
+    console.error(e);
     el.innerHTML = `<div class="empty-state"><p>${t("country_not_found")}</p></div>`;
   }
 }

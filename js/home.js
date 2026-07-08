@@ -2,12 +2,7 @@
    home.js — Featured countries + search
    ============================================================ */
 
-const FEATURED_CODES = [
-  { code: "SAU", flag: "🇸🇦" },
-  { code: "JOR", flag: "🇯🇴" },
-  { code: "EGY", flag: "🇪🇬" },
-  { code: "JPN", flag: "🇯🇵" },
-];
+const FEATURED_CODES = ["SAU", "JOR", "EGY", "JPN"];
 
 async function renderFeatured() {
   const grid = document.getElementById("featured-grid");
@@ -15,15 +10,14 @@ async function renderFeatured() {
   applyTranslations();
 
   try {
-    const countries = await Promise.all(
-      FEATURED_CODES.map((f) => getCountryByCode(f.code))
-    );
+    const countries = await Promise.all(FEATURED_CODES.map((code) => getCountryByCode(code)));
     grid.innerHTML = countries
+      .filter(Boolean)
       .map(
         (c) => `
-      <div class="stamp-card" data-code="${c.cca3}">
+      <div class="stamp-card" data-code="${countryCode(c)}">
         <div class="stamp-ring">
-          <img src="${countryFlagUrl(c)}" alt="${c.flags?.alt || c.name.common}" />
+          <img src="${countryFlagUrl(c)}" alt="${countryFlagAlt(c)}" />
         </div>
         <div class="country-name">${countryDisplayName(c)}</div>
       </div>`
@@ -36,6 +30,7 @@ async function renderFeatured() {
       });
     });
   } catch (e) {
+    console.error(e);
     grid.innerHTML = `<p class="skeleton">${t("country_not_found")}</p>`;
   }
 }
@@ -54,7 +49,7 @@ function renderSearchResults(countries) {
   hint.style.display = "none";
 
   if (countries.length === 1) {
-    location.href = `details.html?code=${countries[0].cca3}`;
+    location.href = `details.html?code=${countryCode(countries[0])}`;
     return;
   }
 
@@ -65,7 +60,7 @@ function renderSearchResults(countries) {
     .slice(0, 8)
     .map(
       (c) => `
-    <div class="search-result-item" data-code="${c.cca3}">
+    <div class="search-result-item" data-code="${countryCode(c)}">
       <img src="${countryFlagUrl(c)}" alt="" />
       <span>${countryDisplayName(c)}</span>
     </div>`
@@ -94,6 +89,7 @@ async function handleSearch(e) {
     const results = await searchCountriesByName(query);
     renderSearchResults(results);
   } catch (e) {
+    console.error(e);
     box.innerHTML = "";
     hint.style.display = "block";
     hint.textContent = t("search_no_results");

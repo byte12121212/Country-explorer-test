@@ -16,10 +16,6 @@ function shuffle(arr) {
   return a;
 }
 
-function nameFor(c) {
-  return getLang() === "ar" ? c.translations?.ara?.common || c.name.common : c.name.common;
-}
-
 function nextRound() {
   answering = true;
   document.getElementById("next-btn").style.display = "none";
@@ -27,14 +23,14 @@ function nextRound() {
 
   const choices = shuffle(pool).slice(0, 4);
   const answer = choices[Math.floor(Math.random() * 4)];
-  answerCode = answer.cca3;
+  answerCode = countryCode(answer);
 
   document.getElementById("game-flag").src = countryFlagUrl(answer);
-  document.getElementById("game-flag").alt = answer.flags?.alt || "flag";
+  document.getElementById("game-flag").alt = countryFlagAlt(answer);
 
   const optsEl = document.getElementById("game-options");
   optsEl.innerHTML = shuffle(choices)
-    .map((c) => `<button class="game-option" data-code="${c.cca3}">${nameFor(c)}</button>`)
+    .map((c) => `<button class="game-option" data-code="${countryCode(c)}">${countryDisplayName(c)}</button>`)
     .join("");
 
   optsEl.querySelectorAll(".game-option").forEach((btn) => {
@@ -56,10 +52,9 @@ function handleGuess(btn) {
     score++;
   } else {
     btn.classList.add("wrong");
-    correctBtn.classList.add("correct");
-    const correctCountry = pool.find((c) => c.cca3 === answerCode);
-    feedback.textContent = `${t("game_wrong")} ${nameFor(correctCountry)}`;
-    score = Math.max(0, score - 0); // score only goes up; no penalty
+    if (correctBtn) correctBtn.classList.add("correct");
+    const correctCountry = pool.find((c) => countryCode(c) === answerCode);
+    feedback.textContent = `${t("game_wrong")} ${correctCountry ? countryDisplayName(correctCountry) : ""}`;
   }
 
   document.getElementById("score").textContent = formatNumber(score);
@@ -75,6 +70,7 @@ async function initGame() {
     pool = all.filter((c) => countryFlagUrl(c));
     nextRound();
   } catch (e) {
+    console.error(e);
     document.getElementById("game-options").innerHTML = `<p class="skeleton">${t("country_not_found")}</p>`;
   }
 }

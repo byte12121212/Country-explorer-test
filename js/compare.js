@@ -2,22 +2,21 @@
    compare.js — Compare two countries side by side
    ============================================================ */
 
-let nameToCode = {}; // lowercased name (en or ar) -> cca3
+let nameToCode = {}; // lowercased name (en or ar) -> alpha_3 code
 let allLite = [];
 
 async function populateDatalists() {
   allLite = await getAllCountriesLite();
   nameToCode = {};
   allLite.forEach((c) => {
-    nameToCode[c.name.common.toLowerCase()] = c.cca3;
-    if (c.translations && c.translations.ara && c.translations.ara.common) {
-      nameToCode[c.translations.ara.common] = c.cca3;
-    }
+    const code = countryCode(c);
+    if (!code) return;
+    if (c.names && c.names.common) nameToCode[c.names.common.toLowerCase()] = code;
+    const arabicNative = c.names && c.names.native && c.names.native.ara;
+    if (arabicNative && arabicNative.common) nameToCode[arabicNative.common] = code;
   });
 
-  const options = allLite
-    .map((c) => `<option value="${getLang() === "ar" ? (c.translations?.ara?.common || c.name.common) : c.name.common}">`)
-    .join("");
+  const options = allLite.map((c) => `<option value="${countryDisplayName(c)}">`).join("");
   document.getElementById("country-list-1").innerHTML = options;
   document.getElementById("country-list-2").innerHTML = options;
 }
@@ -25,18 +24,18 @@ async function populateDatalists() {
 function findCodeByTypedName(text) {
   const key = text.trim().toLowerCase();
   if (nameToCode[key]) return nameToCode[key];
-  // also try raw (non-lowercased) for Arabic strings
   if (nameToCode[text.trim()]) return nameToCode[text.trim()];
   // fallback: partial match
-  const match = allLite.find(
-    (c) =>
-      c.name.common.toLowerCase().includes(key) ||
-      (c.translations?.ara?.common || "").includes(text.trim())
-  );
-  return match ? match.cca3 : null;
+  const match = allLite.find((c) => {
+    const en = (c.names && c.names.common) || "";
+    const arabicNative = c.names && c.names.native && c.names.native.ara;
+    const ar = (arabicNative && arabicNative.common) || "";
+    return en.toLowerCase().includes(key) || ar.includes(text.trim());
+  });
+  return match ? countryCode(match) : null;
 }
 
-function statRow(labelKey, val1, val2, higherIsBigger = true, rawNums = null) {
+function statRow(labelKey, val1, val2, rawNums = null) {
   let cls1 = "",
     cls2 = "";
   if (rawNums && rawNums[0] !== null && rawNums[1] !== null && rawNums[0] !== rawNums[1]) {
@@ -54,6 +53,9 @@ function statRow(labelKey, val1, val2, higherIsBigger = true, rawNums = null) {
 
 function renderComparison(c1, c2) {
   const out = document.getElementById("compare-output");
+  const area1 = countryAreaKm2(c1);
+  const area2 = countryAreaKm2(c2);
+
   out.innerHTML = `
     <div class="compare-table-wrap">
       <table class="compare-table">
@@ -80,15 +82,13 @@ function renderComparison(c1, c2) {
             "population",
             formatNumber(c1.population),
             formatNumber(c2.population),
-            true,
             [c1.population ?? null, c2.population ?? null]
           )}
           ${statRow(
             "area",
-            c1.area ? formatNumber(c1.area) + " " + t("km2") : t("na"),
-            c2.area ? formatNumber(c2.area) + " " + t("km2") : t("na"),
-            true,
-            [c1.area ?? null, c2.area ?? null]
+            area1 !== null ? formatNumber(area1) + " " + t("km2") : t("na"),
+            area2 !== null ? formatNumber(area2) + " " + t("km2") : t("na"),
+            [area1, area2]
           )}
           ${statRow("region", c1.region || t("na"), c2.region || t("na"))}
           ${statRow("languages", countryLanguages(c1), countryLanguages(c2))}
@@ -126,8 +126,10 @@ async function handleCompare() {
 
   try {
     const [c1, c2] = await Promise.all([getCountryByCode(code1), getCountryByCode(code2)]);
+    if (!c1 || !c2) throw new Error("not found");
     renderComparison(c1, c2);
   } catch (e) {
+    console.error(e);
     out.innerHTML = `<p class="hint-msg center">${t("country_not_found")}</p>`;
   }
 }

@@ -21,12 +21,12 @@ function renderFavorites() {
       ${favs
         .map(
           (c) => `
-        <div class="favorite-card" data-code="${c.cca3}">
+        <div class="favorite-card" data-code="${c.code}">
           <img src="${c.flag}" alt="${c.name}" />
           <div class="name">${getLang() === "ar" ? c.nameAr || c.name : c.name}</div>
           <div class="favorite-card-actions">
-            <a href="details.html?code=${c.cca3}" class="btn btn-ghost btn-small" data-i18n="view_details" style="justify-content:center"></a>
-            <button class="btn btn-danger btn-small remove-btn" data-code="${c.cca3}" data-i18n="remove_favorite"></button>
+            <a href="details.html?code=${c.code}" class="btn btn-ghost btn-small" data-i18n="view_details" style="justify-content:center"></a>
+            <button class="btn btn-danger btn-small remove-btn" data-code="${c.code}" data-i18n="remove_favorite"></button>
           </div>
         </div>`
         )
