@@ -76,12 +76,10 @@ function toggleFavorite() {
     btn.classList.remove("btn-ghost");
     btn.classList.add("btn-stamp");
   } else {
-    const arabicNative =
-      currentCountry.names && currentCountry.names.native && currentCountry.names.native.ara;
     addFavorite({
       code,
-      name: (currentCountry.names && currentCountry.names.common) || code,
-      nameAr: (arabicNative && arabicNative.common) || (currentCountry.names && currentCountry.names.common) || code,
+      name: countryDisplayName(currentCountry) || code,
+      nameAr: countryNativeNameAr(currentCountry) || countryDisplayName(currentCountry) || code,
       flag: countryFlagUrl(currentCountry),
     });
     btn.textContent = t("saved_favorite");

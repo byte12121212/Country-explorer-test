@@ -11,9 +11,10 @@ async function populateDatalists() {
   allLite.forEach((c) => {
     const code = countryCode(c);
     if (!code) return;
-    if (c.names && c.names.common) nameToCode[c.names.common.toLowerCase()] = code;
-    const arabicNative = c.names && c.names.native && c.names.native.ara;
-    if (arabicNative && arabicNative.common) nameToCode[arabicNative.common] = code;
+    const name = (c.name && c.name.common) || "";
+    if (name) nameToCode[name.toLowerCase()] = code;
+    const arabicName = countryNativeNameAr(c);
+    if (arabicName) nameToCode[arabicName.toLowerCase()] = code;
   });
 
   const options = allLite.map((c) => `<option value="${countryDisplayName(c)}">`).join("");
@@ -23,14 +24,13 @@ async function populateDatalists() {
 
 function findCodeByTypedName(text) {
   const key = text.trim().toLowerCase();
+  if (!key) return null;
   if (nameToCode[key]) return nameToCode[key];
-  if (nameToCode[text.trim()]) return nameToCode[text.trim()];
   // fallback: partial match
   const match = allLite.find((c) => {
-    const en = (c.names && c.names.common) || "";
-    const arabicNative = c.names && c.names.native && c.names.native.ara;
-    const ar = (arabicNative && arabicNative.common) || "";
-    return en.toLowerCase().includes(key) || ar.includes(text.trim());
+    const en = (c.name && c.name.common) || "";
+    const ar = countryNativeNameAr(c) || "";
+    return en.toLowerCase().includes(key) || ar.toLowerCase().includes(key);
   });
   return match ? countryCode(match) : null;
 }

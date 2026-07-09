@@ -2,16 +2,12 @@
    common.js — shared navbar/footer, favorites storage, API helpers
    Load AFTER i18n.js on every page.
 
-   Talks to the official REST Countries v5 API (api.restcountries.com).
-   v5 requires an API key on every request. NOTE: since this is a plain
-   client-side app with no backend, this key is visible to anyone who
-   views the page source / Network tab. That's fine for a local class
-   project — just don't publish this key in a public repo or a public
-   deployment. For that you'd want a small server-side proxy.
+   Uses the public REST Countries v3 API (restcountries.com).
+   This is a client-side app with no backend, so no API key is required.
    ============================================================ */
 
-const API_BASE = "https://api.restcountries.com/countries/v5";
-const API_KEY = "rc_live_d1153daddf474944ad0c338f2f0c72b0";
+const API_BASE = "https://restcountries.com/v3.1";
+const API_KEY = "";
 
 /* ---------- shared navbar / footer ---------- */
 function currentPage() {
@@ -120,9 +116,7 @@ function removeFavorite(code) {
 
 /* ---------- low-level API helpers ---------- */
 async function apiFetch(url) {
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${API_KEY}` },
-  });
+  const res = await fetch(url);
 
   let body = null;
   try {
@@ -133,7 +127,8 @@ async function apiFetch(url) {
 
   if (!res.ok) {
     const message =
-      (body && body.errors && body.errors[0] && body.errors[0].message) ||
+      (body && body.message) ||
+      (body && body.status && `API request failed: ${body.status}`) ||
       `API request failed: ${res.status}`;
     const err = new Error(message);
     err.status = res.status;
@@ -143,14 +138,13 @@ async function apiFetch(url) {
   return body;
 }
 
-/* v5 always wraps results as { data: { objects: [...], meta: {...} } } */
 function unwrapObjects(payload) {
-  return (payload && payload.data && payload.data.objects) || [];
+  return payload || [];
 }
 
 async function searchCountriesByName(name) {
   try {
-    const payload = await apiFetch(`${API_BASE}?q=${encodeURIComponent(name)}&limit=10`);
+    const payload = await apiFetch(`${API_BASE}/name/${encodeURIComponent(name)}?fullText=false`);
     return unwrapObjects(payload);
   } catch (e) {
     if (e.status === 404) return [];
@@ -163,75 +157,34 @@ async function getCountryByCode(code) {
   if (!normalized) return null;
 
   try {
-    const payload = await apiFetch(`${API_BASE}?q=${encodeURIComponent(normalized)}&limit=50`);
+    const payload = await apiFetch(`${API_BASE}/alpha/${encodeURIComponent(normalized)}`);
     const objects = unwrapObjects(payload);
-    if (objects && objects.length) {
-      const exactMatch = objects.find((country) => {
-        const alpha3 = country.codes && country.codes.alpha_3 && country.codes.alpha_3.toUpperCase();
-        const alpha2 = country.codes && country.codes.alpha_2 && country.codes.alpha_2.toUpperCase();
-        const commonName = country.names && country.names.common && country.names.common.toUpperCase();
-        return alpha3 === normalized || alpha2 === normalized || commonName === normalized;
-      });
-      if (exactMatch) return exactMatch;
-    }
+    if (Array.isArray(objects) && objects.length) return objects[0];
+    if (objects && objects.cca3) return objects;
   } catch (e) {
     if (e.status !== 404) throw e;
-  }
-
-  try {
-    const payload = await apiFetch(`${API_BASE}?codes=${encodeURIComponent(normalized)}&limit=1`);
-    const objects = unwrapObjects(payload);
-    if (objects && objects.length) {
-      const country = objects[0];
-      const alpha3 = country.codes && country.codes.alpha_3 && country.codes.alpha_3.toUpperCase();
-      const alpha2 = country.codes && country.codes.alpha_2 && country.codes.alpha_2.toUpperCase();
-      if (alpha3 === normalized || alpha2 === normalized) return country;
-    }
-  } catch (e) {
-    // Ignore /codes route failures.
   }
 
   return null;
 }
 
-/* light-weight list used for compare autocomplete + the flag game.
-   Free-tier max page size is 100, so we page through until done. */
 async function getAllCountriesLite() {
   const cached = sessionStorage.getItem("countries_lite");
   if (cached) return JSON.parse(cached);
 
-  const fields = "names.common,names.native,codes.alpha_3,flag.emoji,flag.url_svg,flag.url_png";
-  const limit = 100;
-  let offset = 0;
-  let all = [];
-
-  for (let i = 0; i < 4; i++) {
-    const payload = await apiFetch(
-      `${API_BASE}?response_fields=${fields}&limit=${limit}&offset=${offset}`
-    );
-    const objects = unwrapObjects(payload);
-    all = all.concat(objects);
-    const meta = payload && payload.data && payload.data.meta;
-    if (!meta || !meta.more) break;
-    offset += limit;
-  }
-
+  const fields = "name,cca3,flags,cca2,region,subregion,capital,languages,currencies,area";
+  const payload = await apiFetch(`${API_BASE}/all?fields=${encodeURIComponent(fields)}`);
+  const all = unwrapObjects(payload);
   sessionStorage.setItem("countries_lite", JSON.stringify(all));
   return all;
 }
 
 async function goToRandomCountry() {
   try {
-    const countPayload = await apiFetch(`${API_BASE}?limit=1&response_fields=codes.alpha_3`);
-    const total = (countPayload && countPayload.data && countPayload.data.meta && countPayload.data.meta.total) || 250;
-    const offset = Math.floor(Math.random() * total);
-    const payload = await apiFetch(
-      `${API_BASE}?limit=1&offset=${offset}&response_fields=codes.alpha_3`
-    );
-    const objects = unwrapObjects(payload);
-    if (objects[0] && objects[0].codes) {
-      location.href = `details.html?code=${objects[0].codes.alpha_3}`;
-    }
+    const all = await getAllCountriesLite();
+    if (!Array.isArray(all) || all.length === 0) return;
+    const choice = all[Math.floor(Math.random() * all.length)];
+    location.href = `details.html?code=${countryCode(choice)}`;
   } catch (e) {
     console.error(e);
   }
@@ -239,52 +192,59 @@ async function goToRandomCountry() {
 
 /* ---------- display helpers used across pages ---------- */
 function countryCode(country) {
-  return (country.codes && (country.codes.alpha_3 || country.codes.alpha_2)) || "";
+  return country.cca3 || country.cca2 || "";
+}
+
+function countryNativeNameAr(country) {
+  const native = country.name && country.name.nativeName && country.name.nativeName.ara;
+  if (native && (native.common || native.official)) return native.common || native.official;
+  const trans = country.translations && country.translations.ara;
+  if (trans && trans.common) return trans.common;
+  return null;
 }
 
 function countryDisplayName(country) {
   if (getLang() === "ar") {
-    const arabicNative = country.names && country.names.native && country.names.native.ara;
-    if (arabicNative && arabicNative.common) return arabicNative.common;
+    const arabicName = countryNativeNameAr(country);
+    if (arabicName) return arabicName;
   }
-  return (country.names && country.names.common) || t("na");
+  return (country.name && country.name.common) || t("na");
 }
 
 function countryOfficialName(country) {
   if (getLang() === "ar") {
-    const arabicNative = country.names && country.names.native && country.names.native.ara;
-    if (arabicNative && arabicNative.official) return arabicNative.official;
+    const arabicName = countryNativeNameAr(country);
+    if (arabicName) return arabicName;
   }
-  return (country.names && (country.names.official || country.names.common)) || t("na");
+  return (country.name && (country.name.official || country.name.common)) || t("na");
 }
 
 function countryCapital(country) {
-  return country.capitals && country.capitals.length
-    ? country.capitals.map((c) => c.name).join(", ")
+  return Array.isArray(country.capital) && country.capital.length
+    ? country.capital.join(", ")
     : t("na");
 }
 
 function countryLanguages(country) {
-  return country.languages && country.languages.length
-    ? country.languages.map((l) => l.name).join(", ")
-    : t("na");
+  if (country.languages && typeof country.languages === "object") {
+    return Object.values(country.languages).join(", ");
+  }
+  return t("na");
 }
 
 function countryCurrency(country) {
-  if (!country.currencies || !country.currencies.length) return t("na");
-  return country.currencies
+  if (!country.currencies || typeof country.currencies !== "object") return t("na");
+  return Object.values(country.currencies)
     .map((c) => `${c.name}${c.symbol ? " (" + c.symbol + ")" : ""}`)
     .join(", ");
 }
 
 function countryAreaKm2(country) {
-  return country.area && typeof country.area.kilometers === "number"
-    ? country.area.kilometers
-    : null;
+  return typeof country.area === "number" ? country.area : null;
 }
 
 function countryFlagUrl(country) {
-  return (country.flag && (country.flag.url_svg || country.flag.url_png)) || "";
+  return (country.flags && (country.flags.svg || country.flags.png)) || "";
 }
 
 function countryFlagAlt(country) {
