@@ -6,7 +6,7 @@
    This is a client-side app with no backend, so no API key is required.
    ============================================================ */
 
-const API_BASE = "https://restcountries.com/v3.1";
+const API_BASE = "/api/rc";
 const API_KEY = "";
 
 /* ---------- shared navbar / footer ---------- */
