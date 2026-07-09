@@ -115,68 +115,64 @@ function removeFavorite(code) {
 }
 
 /* ---------- low-level API helpers ---------- */
-async function apiFetch(url) {
+// Fallback data source: public GitHub countries JSON (mledoze/countries)
+async function fetchCountriesJson() {
+  const cached = sessionStorage.getItem("countries_full_cache");
+  if (cached) return JSON.parse(cached);
+  const url = "https://raw.githubusercontent.com/mledoze/countries/master/countries.json";
   const res = await fetch(url);
-
-  let body = null;
-  try {
-    body = await res.json();
-  } catch {
-    body = null;
-  }
-
-  if (!res.ok) {
-    const message =
-      (body && body.message) ||
-      (body && body.status && `API request failed: ${body.status}`) ||
-      `API request failed: ${res.status}`;
-    const err = new Error(message);
-    err.status = res.status;
-    throw err;
-  }
-
-  return body;
+  if (!res.ok) throw new Error("Failed to fetch countries dataset");
+  const data = await res.json();
+  sessionStorage.setItem("countries_full_cache", JSON.stringify(data));
+  return data;
 }
 
-function unwrapObjects(payload) {
-  return payload || [];
-}
-
-async function searchCountriesByName(name) {
-  try {
-    const payload = await apiFetch(`${API_BASE}/name/${encodeURIComponent(name)}?fullText=false`);
-    return unwrapObjects(payload);
-  } catch (e) {
-    if (e.status === 404) return [];
-    throw e;
-  }
-}
-
-async function getCountryByCode(code) {
-  const normalized = String(code || "").trim().toUpperCase();
-  if (!normalized) return null;
-
-  try {
-    const payload = await apiFetch(`${API_BASE}/alpha/${encodeURIComponent(normalized)}`);
-    const objects = unwrapObjects(payload);
-    if (Array.isArray(objects) && objects.length) return objects[0];
-    if (objects && objects.cca3) return objects;
-  } catch (e) {
-    if (e.status !== 404) throw e;
-  }
-
-  return null;
+function mapCountryForApp(c) {
+  const cca3 = c.cca3 || c.cca2 || "";
+  const cca2 = c.cca2 || "";
+  const flags = {
+    svg: cca2 ? `https://flagcdn.com/256x192/${cca2.toLowerCase()}.png` : "",
+    png: cca2 ? `https://flagcdn.com/w320/${cca2.toLowerCase()}.png` : "",
+  };
+  return {
+    name: c.name || {},
+    cca3: c.cca3,
+    cca2: c.cca2,
+    flags,
+    region: c.region,
+    subregion: c.subregion,
+    capital: c.capital || [],
+    languages: c.languages || {},
+    currencies: c.currencies || {},
+    area: c.area || null,
+  };
 }
 
 async function getAllCountriesLite() {
   const cached = sessionStorage.getItem("countries_lite");
   if (cached) return JSON.parse(cached);
+  const data = await fetchCountriesJson();
+  const mapped = data.map(mapCountryForApp);
+  sessionStorage.setItem("countries_lite", JSON.stringify(mapped));
+  return mapped;
+}
 
-  const fields = "name,cca3,flags,cca2,region,subregion,capital,languages,currencies,area";
-  const payload = await apiFetch(`${API_BASE}/all?fields=${encodeURIComponent(fields)}`);
-  const all = unwrapObjects(payload);
-  sessionStorage.setItem("countries_lite", JSON.stringify(all));
-  return all;
+async function searchCountriesByName(name) {
+  const list = await getAllCountriesLite();
+  const q = name.trim().toLowerCase();
+  if (!q) return [];
+  return list.filter((c) => {
+    const nm = (c.name && c.name.common) || "";
+    return nm.toLowerCase().includes(q);
+  }).slice(0, 50);
+}
+
+async function getCountryByCode(code) {
+  const normalized = String(code || "").trim().toUpperCase();
+  if (!normalized) return null;
+  const list = await getAllCountriesLite();
+  const found = list.find((c) => (c.cca3 && c.cca3.toUpperCase() === normalized) || (c.cca2 && c.cca2.toUpperCase() === normalized));
+  return found || null;
 }
 
 async function goToRandomCountry() {
