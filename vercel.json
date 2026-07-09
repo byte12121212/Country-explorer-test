@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    { "source": "/api/rc/:path*", "destination": "https://restcountries.com/v3.1/:path*" }
+  ],
+  "headers": [
+    {
+      "source": "/api/rc/:path*",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,HEAD,OPTIONS" }
+      ]
+    }
+  ]
+}
