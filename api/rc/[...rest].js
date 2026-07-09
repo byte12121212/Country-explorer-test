@@ -1,14 +1,35 @@
 export default async function handler(req, res) {
   try {
     const targetBase = 'https://restcountries.com/v3.1';
-    // req.url includes the full path including querystring, e.g. /api/rc/name/egypt
-    const path = (req.url || '').replace(/^\/api\/rc/, '') || '/';
+
+    // Build path from the catch-all route param if available (req.query.rest),
+    // otherwise fall back to the raw URL after '/api/rc'. Also preserve query string.
+    const url = require('url');
+    const parsed = url.parse(req.url || '');
+    const qs = parsed.query ? `?${parsed.query}` : '';
+
+    let restPath = '';
+    if (req.query && req.query.rest) {
+      // req.query.rest can be a string or an array
+      restPath = Array.isArray(req.query.rest) ? req.query.rest.join('/') : String(req.query.rest);
+    } else {
+      restPath = (req.url || '').replace(/^\/api\/rc/, '').replace(/^\//, '');
+    }
+
+    const path = restPath ? `/${restPath}${qs}` : `/${qs}`.replace('//','/');
     const target = targetBase + path;
+
+    if (req.method === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.status(204).end();
+      return;
+    }
 
     const fetchOptions = {
       method: req.method || 'GET',
       headers: {
-        // preserve Accept header if provided
         Accept: req.headers['accept'] || 'application/json',
       },
     };
